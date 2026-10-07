@@ -1,0 +1,15 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Todos los datos viven bajo spaces/main y solo los pueden leer/escribir estas cuentas.
+    function isOwner() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in ['e.rsa22@go.ugr.es', 'raafarj9@gmail.com'];
+    }
+
+    match /spaces/main/{document=**} {
+      allow read, write: if isOwner();
+    }
+  }
+}
