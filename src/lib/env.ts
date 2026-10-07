@@ -1,4 +1,9 @@
+declare const __APP_BUILD__: string
+
 const e = import.meta.env
+
+/** Fecha de compilación de esta versión. */
+export const appBuild = __APP_BUILD__
 
 export const env = {
   firebase: {

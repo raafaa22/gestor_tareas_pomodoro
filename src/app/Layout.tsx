@@ -1,10 +1,11 @@
-import { BookOpen, CalendarClock, CalendarRange, CheckCircle2, Home, Info, Loader2, Settings, X, XCircle } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { BookOpen, CalendarClock, CalendarDays, CalendarRange, CheckCircle2, Home, Info, Loader2, Settings, X, XCircle } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
 import { cx } from '@/components/ui'
 import { PomodoroDock } from '@/features/pomodoro/Pomodoro'
 import { gcalConfigured } from '@/features/gcal/gcal'
-import { syncPending } from '@/lib/actions'
+import { needsCalendar, syncPending } from '@/lib/actions'
+import { hasValidToken } from '@/features/gcal/gcal'
 import { cloudEnabled } from '@/lib/env'
 import { useData, useReady } from '@/lib/store'
 import { useToasts } from '@/lib/toast'
@@ -12,13 +13,33 @@ import { useToasts } from '@/lib/toast'
 const NAV = [
   { to: '/', label: 'Hoy', icon: Home, end: true },
   { to: '/asignaturas', label: 'Asignaturas', icon: BookOpen },
+  { to: '/calendario', label: 'Calendario', icon: CalendarDays },
   { to: '/horario', label: 'Horario', icon: CalendarRange },
   { to: '/ajustes', label: 'Ajustes', icon: Settings },
 ]
 
+let askedOnClick = false
+
 function CalendarPending({ compact }: { compact?: boolean }) {
-  const pending = useData((d) => d.tasks.filter((t) => t.gcalDirty).length)
+  const pending = useData((d) => d.tasks.filter((t) => needsCalendar(t)).length)
   const [busy, setBusy] = useState(false)
+  // Si ya hay permiso de Google, lo pendiente se envía solo
+  useEffect(() => {
+    if (pending === 0) return
+    if (hasValidToken()) {
+      void syncPending()
+      return
+    }
+    // Sin permiso vigente: se pide con el primer clic en la app (los navegadores solo dejan abrir
+    // la ventana de Google dentro de un clic), una vez por sesión.
+    if (askedOnClick) return
+    const onFirstClick = () => {
+      askedOnClick = true
+      void syncPending()
+    }
+    document.addEventListener('pointerup', onFirstClick, { once: true, capture: true })
+    return () => document.removeEventListener('pointerup', onFirstClick, { capture: true })
+  }, [pending])
   if (!gcalConfigured || pending === 0) return null
   return (
     <button
@@ -145,7 +166,7 @@ export function Layout({ children }: { children: ReactNode }) {
 
       {/* Barra inferior (móvil) */}
       <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/90 backdrop-blur lg:hidden">
-        <div className="grid h-16 grid-cols-4">
+        <div className="grid h-16 grid-cols-5">
           {NAV.map((n) => (
             <NavLink
               key={n.to}
@@ -153,7 +174,7 @@ export function Layout({ children }: { children: ReactNode }) {
               end={n.end}
               className={({ isActive }) =>
                 cx(
-                  'flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition',
+                  'flex min-w-0 flex-col items-center justify-center gap-1 text-[10px] font-medium transition sm:text-[11px]',
                   isActive ? 'text-brand-600 dark:text-brand-300' : 'text-muted',
                 )
               }

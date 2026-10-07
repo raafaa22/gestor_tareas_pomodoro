@@ -1,4 +1,4 @@
-import { deleteEvent, gcalConfigured, hasValidToken, upsertEvent } from '@/features/gcal/gcal'
+import { deleteEvent, gcalConfigured, hasValidToken, onToken, upsertEvent } from '@/features/gcal/gcal'
 import { newId } from './id'
 import { getRepo } from './repo'
 import { fire, useData } from './store'
@@ -14,7 +14,14 @@ const CAL_FIELDS: (keyof Task)[] = ['title', 'dueDate', 'dueTime', 'notes', 'don
 
 function wantsCalendar(t: Task): boolean {
   if (!gcalConfigured) return false
-  return Boolean(t.gcalEventId) || (Boolean(t.dueDate) && useData.getState().settings.autoCalendar)
+  return Boolean(t.gcalEventId) || Boolean(t.dueDate)
+}
+
+/** La tarea tiene algo que enviar a Google Calendar. */
+export function needsCalendar(t: Task): boolean {
+  if (!gcalConfigured) return false
+  if (t.gcalDirty) return true
+  return Boolean(t.dueDate) && !t.gcalEventId && !t.done
 }
 
 export function newTask(partial: Partial<Task> = {}): Task {
@@ -36,7 +43,8 @@ export function saveTask(task: Task) {
   const calChanged = !prev || CAL_FIELDS.some((k) => prev[k] !== task[k])
   const next = { ...task, gcalDirty: task.gcalDirty || (calChanged && wantsCalendar(task)) }
   fire(repo().put('tasks', next))
-  if (next.gcalDirty && hasValidToken()) void syncTask(next)
+  // Se envía al momento; si el permiso de Google ha caducado se pide de nuevo (estamos dentro de un clic).
+  if (next.gcalDirty) void syncTask(next)
 }
 
 export function patchTask(id: string, patch: Partial<Task>) {
@@ -81,31 +89,61 @@ export function creditFocus(taskId: string | null, minutes: number, source: Focu
 
 // ─── Google Calendar ───────────────────────────────────────────────────────
 
-export async function syncTask(task: Task): Promise<boolean> {
+// Una sola sincronización a la vez por tarea (evita eventos duplicados); si llega
+// otro cambio mientras tanto, se repite con la versión más reciente.
+const inflight = new Map<string, Promise<boolean>>()
+const latest = new Map<string, Task>()
+
+export function syncTask(task: Task): Promise<boolean> {
+  latest.set(task.id, task)
+  const running = inflight.get(task.id)
+  if (running) return running
+  const p = (async () => {
+    let ok = false
+    let eventId: string | null | undefined // id conocido tras la primera vuelta
+    while (latest.has(task.id)) {
+      const t = latest.get(task.id)!
+      latest.delete(task.id)
+      const res = await syncOnce(eventId === undefined ? t : { ...t, gcalEventId: eventId })
+      ok = res !== false
+      if (!ok) break
+      eventId = res as string | null
+    }
+    return ok
+  })().finally(() => inflight.delete(task.id))
+  inflight.set(task.id, p)
+  return p
+}
+
+/** Devuelve el id del evento (null si se ha quitado) o false si falla. */
+async function syncOnce(task: Task): Promise<string | null | false> {
   const { subjects, settings } = useData.getState()
   try {
     if (!task.dueDate) {
       if (task.gcalEventId) await deleteEvent(task.gcalEventId)
-      await repo().patch('tasks', task.id, { gcalEventId: null, gcalDirty: false })
-      return true
+      fire(repo().patch('tasks', task.id, { gcalEventId: null, gcalDirty: false }))
+      return null
     }
-    const eventId = await upsertEvent(task, subjects.find((s) => s.id === task.subjectId), settings)
-    await repo().patch('tasks', task.id, { gcalEventId: eventId, gcalDirty: false })
-    return true
+    const { id: eventId, created } = await upsertEvent(task, subjects.find((s) => s.id === task.subjectId), settings)
+    fire(repo().patch('tasks', task.id, { gcalEventId: eventId, gcalDirty: false }))
+    if (created) toast.success(`Añadida a Google Calendar: ${task.title}`)
+    return eventId
   } catch (e) {
     console.error(e)
-    toast.error(`Google Calendar: ${(e as Error).message}`)
+    if (!hasValidToken()) toast.info('No se pudo conectar con Google Calendar: la tarea queda pendiente de enviar')
+    else toast.error(`Google Calendar: ${(e as Error).message}`)
     return false
   }
 }
 
-/** Sincroniza todas las tareas con cambios pendientes (llamar desde un clic: puede abrir la ventana de Google). */
+/** Envía a Calendar todas las tareas pendientes (puede abrir la ventana de Google si el permiso caducó). */
 export async function syncPending(): Promise<void> {
-  const pending = useData.getState().tasks.filter((t) => t.gcalDirty)
-  let ok = 0
-  for (const t of pending) if (await syncTask(t)) ok++
-  if (ok) toast.success(`${ok} tarea${ok === 1 ? '' : 's'} sincronizada${ok === 1 ? '' : 's'} con Calendar`)
+  const pending = useData.getState().tasks.filter((t) => needsCalendar(t))
+  for (const t of pending) if (!(await syncTask(t))) break
 }
+
+// En cuanto haya un permiso nuevo de Google, se envía lo que estuviera pendiente.
+onToken(() => setTimeout(() => void syncPending(), 0))
 
 // ─── Asignaturas ───────────────────────────────────────────────────────────
 

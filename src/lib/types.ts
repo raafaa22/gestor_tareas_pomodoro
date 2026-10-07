@@ -91,8 +91,6 @@ export interface Settings {
   longBreakMin: number
   longEvery: number
   autoStartBreaks: boolean
-  /** Sincronizar automáticamente con Google Calendar al crear/editar tareas. */
-  autoCalendar: boolean
   /** Días de antelación de los recordatorios de Calendar. */
   reminderDaysBefore: number[]
 }
@@ -103,7 +101,6 @@ export const DEFAULT_SETTINGS: Settings = {
   longBreakMin: 15,
   longEvery: 4,
   autoStartBreaks: true,
-  autoCalendar: true,
   reminderDaysBefore: [1, 3],
 }
 

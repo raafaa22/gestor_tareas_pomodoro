@@ -3,8 +3,9 @@ import { useState, type ReactNode } from 'react'
 import { Button, Card, cx, Input, PageHeader } from '@/components/ui'
 import { logout, useAuth } from '@/features/auth/AuthGate'
 import { disconnectCalendar, gcalConfigured, getToken, hasValidToken } from '@/features/gcal/gcal'
-import { saveSettings, syncPending } from '@/lib/actions'
-import { cloudEnabled } from '@/lib/env'
+import { needsCalendar, saveSettings, syncPending } from '@/lib/actions'
+import { appBuild, cloudEnabled } from '@/lib/env'
+import { fmt } from '@/lib/dates'
 import { useData } from '@/lib/store'
 import { toast } from '@/lib/toast'
 import type { Settings } from '@/lib/types'
@@ -68,7 +69,7 @@ export default function SettingsPage() {
   const settings = useData((d) => d.settings)
   const tasks = useData((d) => d.tasks)
   const user = useAuth((s) => s.user)
-  const pending = tasks.filter((t) => t.gcalDirty).length
+  const pending = tasks.filter((t) => needsCalendar(t)).length
   const [connected, setConnected] = useState(hasValidToken())
   const [busy, setBusy] = useState(false)
   const [notif, setNotif] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'denied')
@@ -154,12 +155,7 @@ export default function SettingsPage() {
                   )}
                 </div>
               </div>
-              <Toggle
-                checked={settings.autoCalendar}
-                onChange={(v) => saveSettings({ autoCalendar: v })}
-                label="Añadir tareas con fecha automáticamente"
-                hint="Si no, se añaden desde el botón de cada tarea."
-              />
+              <p className="text-sm text-muted">Las tareas con fecha se añaden automáticamente a tu Google Calendar.</p>
               <div>
                 <p className="mb-2 text-sm font-medium">Recordatorios</p>
                 <div className="flex flex-wrap gap-2">
@@ -226,6 +222,7 @@ export default function SettingsPage() {
           <Button variant="secondary" className="self-start" onClick={exportData}>
             <Download className="size-4" /> Exportar JSON
           </Button>
+          <p className="text-xs text-muted">Versión publicada el {fmt(new Date(appBuild), "d MMM yyyy, HH:mm")}</p>
         </Section>
       </div>
     </>

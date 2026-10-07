@@ -12,26 +12,15 @@ import {
 } from '@dnd-kit/core'
 import { addWeeks, isSameDay } from 'date-fns'
 import { ChevronLeft, ChevronRight, GripVertical, Plus } from 'lucide-react'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Button, Card, cx, IconButton, Input, PageHeader, tint } from '@/components/ui'
 import { moveSession } from '@/lib/actions'
 import { capitalize, fmt, fromISO, mondayOf, toISO, todayISO, weekDays } from '@/lib/dates'
+import { useIsDesktop } from '@/lib/hooks'
 import { useData } from '@/lib/store'
 import { SLOT_TIMES, type Session, type Slot, type Subject } from '@/lib/types'
 import { newSession, SessionEditor } from './SessionEditor'
-
-function useIsDesktop() {
-  const q = '(min-width: 768px)'
-  const [m, setM] = useState(() => window.matchMedia(q).matches)
-  useEffect(() => {
-    const mq = window.matchMedia(q)
-    const on = () => setM(mq.matches)
-    mq.addEventListener('change', on)
-    return () => mq.removeEventListener('change', on)
-  }, [])
-  return m
-}
 
 const SLOTS: Slot[] = ['all', 0, 1]
 const cellId = (date: string, slot: Slot) => `${date}|${slot}`

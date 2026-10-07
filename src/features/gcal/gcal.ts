@@ -68,10 +68,30 @@ export function hasValidToken(): boolean {
   return readToken() !== null
 }
 
+const tokenListeners = new Set<() => void>()
+/** Avisa cada vez que se obtiene un token nuevo (p. ej. para enviar lo pendiente). */
+export function onToken(cb: () => void): () => void {
+  tokenListeners.add(cb)
+  return () => tokenListeners.delete(cb)
+}
+
+/** Carga GIS por adelantado para que la ventana de Google se abra dentro del clic del usuario. */
+export function preloadGis() {
+  if (gcalConfigured) loadGis().catch(() => {})
+}
+
 /** Pide un token. Si ya se concedió el permiso, Google lo devuelve sin pedir nada más (ventana breve). */
-export async function getToken(hint?: string): Promise<string> {
+let pendingToken: Promise<string> | null = null
+
+export function getToken(hint?: string): Promise<string> {
   const cached = readToken()
-  if (cached) return cached.token
+  if (cached) return Promise.resolve(cached.token)
+  // Una sola ventana de Google aunque se pida el token varias veces a la vez
+  pendingToken ??= requestToken(hint).finally(() => (pendingToken = null))
+  return pendingToken
+}
+
+async function requestToken(hint?: string): Promise<string> {
   if (!gcalConfigured) throw new Error('Falta VITE_GOOGLE_CLIENT_ID')
   await loadGis()
   return new Promise((resolve, reject) => {
@@ -86,6 +106,7 @@ export async function getToken(hint?: string): Promise<string> {
           JSON.stringify({ token: r.access_token, exp: Date.now() + (r.expires_in ?? 3600) * 1000 }),
         )
         resolve(r.access_token)
+        tokenListeners.forEach((l) => l())
       },
       error_callback: (e) => reject(new Error(e.message || e.type)),
     })
@@ -168,19 +189,40 @@ function buildEvent(task: Task, subject: Subject | undefined, settings: Settings
 }
 
 /** Crea o actualiza el evento de la tarea. Devuelve el id del evento. */
-export async function upsertEvent(task: Task, subject: Subject | undefined, settings: Settings): Promise<string> {
+/**
+ * Id de evento fijo para cada tarea (Google admite ids propios en base32hex: 0-9 y a-v).
+ * Así, aunque se intente crear dos veces (recargas, varias pestañas o dispositivos), nunca se duplica.
+ */
+export function eventIdForTask(taskId: string): string {
+  return 'mt' + Array.from(new TextEncoder().encode(taskId), (b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+/** Crea o actualiza el evento de la tarea. */
+export async function upsertEvent(
+  task: Task,
+  subject: Subject | undefined,
+  settings: Settings,
+): Promise<{ id: string; created: boolean }> {
   const token = await getToken()
   const body = buildEvent(task, subject, settings)
+  // status 'confirmed' restaura el evento si se había borrado
+  const patch = (id: string) => call('PATCH', `${API}/${encodeURIComponent(id)}`, token, { ...body, status: 'confirmed' })
   if (task.gcalEventId) {
     try {
-      const ev = await call('PATCH', `${API}/${encodeURIComponent(task.gcalEventId)}`, token, body)
-      return ev.id
+      return { id: (await patch(task.gcalEventId)).id, created: false }
     } catch (e) {
       if (!(e instanceof HttpError && (e.status === 404 || e.status === 410))) throw e
     }
   }
-  const ev = await call('POST', API, token, body)
-  return ev.id
+  const id = eventIdForTask(task.id)
+  try {
+    const ev = await call('POST', API, token, { ...body, id })
+    return { id: ev.id, created: true }
+  } catch (e) {
+    // Ya existe (creado antes desde otra pestaña/recarga): se actualiza ese mismo
+    if (e instanceof HttpError && e.status === 409) return { id: (await patch(id)).id, created: false }
+    throw e
+  }
 }
 
 export async function deleteEvent(eventId: string): Promise<void> {
@@ -190,4 +232,144 @@ export async function deleteEvent(eventId: string): Promise<void> {
   } catch (e) {
     if (!(e instanceof HttpError && (e.status === 404 || e.status === 410))) throw e
   }
+}
+
+// ─── Lectura y edición de eventos propios del calendario ───────────────────
+
+export interface GEvent {
+  id: string
+  title: string
+  allDay: boolean
+  /** Inicio: YYYY-MM-DD (día completo) o ISO con hora. */
+  start: string
+  /** Fin exclusivo: YYYY-MM-DD (día completo) o ISO con hora. */
+  end: string
+  location?: string
+  description?: string
+  htmlLink?: string
+  recurring: boolean
+}
+
+interface RawEvent {
+  id: string
+  status?: string
+  summary?: string
+  location?: string
+  description?: string
+  htmlLink?: string
+  recurringEventId?: string
+  start?: { date?: string; dateTime?: string }
+  end?: { date?: string; dateTime?: string }
+  extendedProperties?: { private?: { taskId?: string } }
+}
+
+/** Eventos del calendario principal entre dos fechas (excluye los creados por la app para tareas). */
+export async function listEvents(timeMin: Date, timeMax: Date): Promise<GEvent[]> {
+  const token = await getToken()
+  const out: GEvent[] = []
+  let pageToken: string | undefined
+  do {
+    const q = new URLSearchParams({
+      singleEvents: 'true',
+      orderBy: 'startTime',
+      maxResults: '2500',
+      timeMin: timeMin.toISOString(),
+      timeMax: timeMax.toISOString(),
+    })
+    if (pageToken) q.set('pageToken', pageToken)
+    const res = await call('GET', `${API}?${q}`, token)
+    for (const e of (res.items ?? []) as RawEvent[]) {
+      if (e.status === 'cancelled' || e.extendedProperties?.private?.taskId) continue
+      const allDay = Boolean(e.start?.date)
+      out.push({
+        id: e.id,
+        title: e.summary || '(Sin título)',
+        allDay,
+        start: (allDay ? e.start?.date : e.start?.dateTime) ?? '',
+        end: (allDay ? e.end?.date : e.end?.dateTime) ?? '',
+        location: e.location,
+        description: e.description,
+        htmlLink: e.htmlLink,
+        recurring: Boolean(e.recurringEventId),
+      })
+    }
+    pageToken = res.nextPageToken
+  } while (pageToken)
+  return out
+}
+
+export interface EventInput {
+  title: string
+  allDay: boolean
+  /** YYYY-MM-DD */
+  date: string
+  /** YYYY-MM-DD (solo día completo, inclusive) */
+  endDate?: string
+  /** HH:mm (con hora) */
+  startTime?: string
+  endTime?: string
+  location?: string
+  description?: string
+}
+
+function eventBody(e: EventInput) {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
+  if (e.allDay) {
+    const last = e.endDate && e.endDate >= e.date ? e.endDate : e.date
+    return {
+      summary: e.title,
+      location: e.location ?? '',
+      description: e.description ?? '',
+      start: { date: e.date, dateTime: null },
+      end: { date: format(addDays(parseISO(last), 1), 'yyyy-MM-dd'), dateTime: null },
+    }
+  }
+  const st = e.startTime || '09:00'
+  let en = e.endTime || st
+  if (en <= st) {
+    const [h, m] = st.split(':').map(Number)
+    en = `${String(Math.min(23, h + 1)).padStart(2, '0')}:${String(m).padStart(2, '0')}`
+  }
+  return {
+    summary: e.title,
+    location: e.location ?? '',
+    description: e.description ?? '',
+    start: { dateTime: `${e.date}T${st}:00`, timeZone: tz, date: null },
+    end: { dateTime: `${e.date}T${en}:00`, timeZone: tz, date: null },
+  }
+}
+
+export async function createEvent(e: EventInput): Promise<void> {
+  const token = await getToken()
+  await call('POST', API, token, eventBody(e))
+}
+
+export async function updateEvent(id: string, e: EventInput): Promise<void> {
+  const token = await getToken()
+  await call('PATCH', `${API}/${encodeURIComponent(id)}`, token, eventBody(e))
+}
+
+/** Mueve un evento a otro día conservando hora y duración. */
+export async function moveEvent(ev: GEvent, toDate: string): Promise<void> {
+  const token = await getToken()
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
+  let body
+  if (ev.allDay) {
+    const span = Math.max(1, Math.round((parseISO(ev.end).getTime() - parseISO(ev.start).getTime()) / 86400_000))
+    body = {
+      start: { date: toDate, dateTime: null },
+      end: { date: format(addDays(parseISO(toDate), span), 'yyyy-MM-dd'), dateTime: null },
+    }
+  } else {
+    const s = new Date(ev.start)
+    const dur = new Date(ev.end).getTime() - s.getTime()
+    const ns = parseISO(toDate)
+    ns.setHours(s.getHours(), s.getMinutes(), 0, 0)
+    const ne = new Date(ns.getTime() + dur)
+    body = {
+      start: { dateTime: format(ns, "yyyy-MM-dd'T'HH:mm:ss"), timeZone: tz, date: null },
+      end: { dateTime: format(ne, "yyyy-MM-dd'T'HH:mm:ss"), timeZone: tz, date: null },
+    }
+  }
+  await call('PATCH', `${API}/${encodeURIComponent(ev.id)}`, token, body)
 }

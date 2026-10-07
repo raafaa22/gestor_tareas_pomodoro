@@ -6,6 +6,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev", "--", "--port", "5173", "--strictPort"],
       "port": 5173
+    },
+    {
+      "name": "dev-local",
+      "runtimeExecutable": "env",
+      "runtimeArgs": ["VITE_FIREBASE_API_KEY=", "npx", "vite", "--port", "5174", "--strictPort"],
+      "port": 5174
     }
   ]
 }

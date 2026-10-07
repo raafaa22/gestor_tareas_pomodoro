@@ -3,7 +3,7 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { Button, cx, Field, Input, Modal, Select, SubjectPill, Textarea } from '@/components/ui'
 import { PlayTaskButton } from '@/features/pomodoro/Pomodoro'
 import { gcalConfigured } from '@/features/gcal/gcal'
-import { creditFocus, deleteTask, newTask, saveTask, syncTask, toggleDone } from '@/lib/actions'
+import { creditFocus, deleteTask, needsCalendar, newTask, saveTask, syncTask, toggleDone } from '@/lib/actions'
 import { daysUntil, fmtDuration, relativeDay } from '@/lib/dates'
 import { useData } from '@/lib/store'
 import type { Subject, Task } from '@/lib/types'
@@ -63,7 +63,7 @@ export function TaskItem({ task, showSubject = true, onOpen }: { task: Task; sho
           )}
           {gcalConfigured &&
             task.dueDate &&
-            (task.gcalDirty ? (
+            (needsCalendar(task) ? (
               <CalendarClock className="size-3.5 text-amber-500" aria-label="Pendiente de sincronizar" />
             ) : task.gcalEventId ? (
               <CalendarCheck className="size-3.5 text-brand-500" aria-label="En Google Calendar" />
@@ -223,7 +223,7 @@ export function TaskEditor({ task, onClose, isNew }: { task: Task; onClose: () =
             <AddTime taskId={live.id} total={live.focusMinutes} />
             {gcalConfigured && live.dueDate && (
               <span className="flex items-center gap-2 border-t border-line pt-3">
-                {live.gcalEventId && !live.gcalDirty ? (
+                {live.gcalEventId && !needsCalendar(live) ? (
                   <span className="inline-flex items-center gap-1 text-brand-600 dark:text-brand-300">
                     <CalendarCheck className="size-4" /> En Calendar
                   </span>
