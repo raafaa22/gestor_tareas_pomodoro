@@ -156,7 +156,7 @@ export default function CalendarPage() {
       )}
 
       <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}>
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
           <Card className="overflow-hidden">
             <div className="grid grid-cols-7 border-b border-line bg-surface-2">
               {WEEKDAYS.map((w) => (

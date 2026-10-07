@@ -66,7 +66,7 @@ export default function SubjectsPage() {
           { value: '0', label: 'Otros' },
         ]}
       />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {list.map((s) => (
           <SubjectCard key={s.id} subject={s} />
         ))}

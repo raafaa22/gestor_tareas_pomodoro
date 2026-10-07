@@ -63,7 +63,7 @@ function SummaryCard({ subject }: { subject: Subject }) {
 
   return (
     <Card className="p-4">
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Stat label="Nota acumulada" value={`${fmtN(s.earned / 10)}`} suffix="/ 10" accent />
         <Stat label="Media de lo evaluado" value={s.currentAvg != null ? fmtN(s.currentAvg) : '—'} suffix={s.currentAvg != null ? '/ 10' : ''} />
         <Stat label="Máximo alcanzable" value={fmtN(s.maxPossible)} suffix="/ 10" />

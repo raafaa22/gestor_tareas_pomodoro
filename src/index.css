@@ -78,6 +78,15 @@ body {
   }
 }
 
+/* iOS amplía la página al enfocar un campo con letra < 16px: en móvil van a 16px. */
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
 /* Inputs nativos coherentes con el tema */
 input[type='date'],
 input[type='time'] {

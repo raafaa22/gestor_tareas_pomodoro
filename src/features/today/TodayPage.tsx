@@ -86,7 +86,7 @@ export default function TodayPage() {
         ))}
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <div className="border-b border-line p-4">
             <h2 className="mb-3 font-semibold">Tareas pendientes</h2>

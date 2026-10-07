@@ -78,7 +78,8 @@ export function Textarea({ className, ...p }: TextareaHTMLAttributes<HTMLTextAre
 }
 
 export function Select({ className, ...p }: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select {...p} className={cx(fieldBase, width(className), 'h-10 pr-8', className)} />
+  // min-w-0: un <select> mide por defecto lo que su opción más larga y desbordaría en móvil
+  return <select {...p} className={cx(fieldBase, width(className), 'h-10 min-w-0 max-w-full truncate pr-8', className)} />
 }
 
 export function Field({ label, hint, children, className }: { label: string; hint?: string; children: ReactNode; className?: string }) {

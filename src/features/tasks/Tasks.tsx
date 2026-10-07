@@ -319,9 +319,9 @@ export function QuickAdd({ subjectId, autoFocus }: { subjectId?: string; autoFoc
   return (
     <form onSubmit={add} className="flex flex-col gap-2">
       <Input autoFocus={autoFocus} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Añadir tarea…" />
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2 sm:flex-nowrap">
         {!subjectId && (
-          <div className="min-w-0 flex-1">
+          <div className="w-full min-w-0 sm:w-auto sm:flex-1">
             <SubjectSelect value={sid} onChange={setSid} subjects={subjects} />
           </div>
         )}
@@ -329,7 +329,7 @@ export function QuickAdd({ subjectId, autoFocus }: { subjectId?: string; autoFoc
           type="date"
           value={due}
           onChange={(e) => setDue(e.target.value)}
-          className={subjectId ? 'min-w-0 flex-1' : 'w-36 shrink-0 sm:w-40'}
+          className={subjectId ? 'min-w-0 flex-1' : 'min-w-0 flex-1 sm:w-40 sm:flex-none'}
           aria-label="Fecha límite"
         />
         <Button type="submit" disabled={!title.trim()} aria-label="Añadir" className="shrink-0 px-3">

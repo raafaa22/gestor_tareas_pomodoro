@@ -94,7 +94,7 @@ export default function SettingsPage() {
   return (
     <>
       <PageHeader title="Ajustes" />
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Section icon={cloudEnabled ? <Cloud className="size-5" /> : <HardDrive className="size-5" />} title="Sincronización">
           {cloudEnabled ? (
             <>
