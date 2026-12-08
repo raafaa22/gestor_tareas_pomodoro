@@ -1,10 +1,10 @@
 import type { Session, Task } from '@/lib/types'
 
-// Transcripción de horario-mds-26-27-comun.pdf (actualizado 5-oct-26)
+// Transcripción de horario-mds-26-27-comun.pdf (actualizado 18-nov-26)
 // y horario-mds-26-27-iot.pdf (actualizado 6-jul-26).
 // Franja 0 = 16:00–18:30, franja 1 = 18:30–21:00.
 
-type C = [date: string, slot: 0 | 1, code: string, teacher: string]
+type C = [date: string, slot: 0 | 1, code: string, teacher: string, note?: string]
 
 const classes: C[] = [
   // ── Semana 5-oct ──
@@ -29,28 +29,29 @@ const classes: C[] = [
   // ── Semana 26-oct ──
   ['2026-10-27', 0, 'DS', 'j.a.holgado'],
   ['2026-10-27', 1, 'FIGV', 'l.lopez'],
-  ['2026-10-28', 0, 'MII', 'f.j.melero'],
+  ['2026-10-28', 1, 'MII', 'f.j.melero'],
   ['2026-10-29', 0, 'FIGV', 'l.lopez'],
   ['2026-10-29', 1, 'MII', 'g.arroyo'],
   // ── Semana 2-nov ──
-  ['2026-11-03', 0, 'DS', 'j.a.holgado'],
   ['2026-11-03', 1, 'FIGV', 'l.lopez'],
-  ['2026-11-04', 0, 'MII', 'f.j.melero'],
-  ['2026-11-04', 1, 'IS', 'a.zafra'],
+  ['2026-11-04', 0, 'IS', 'a.zafra'],
+  ['2026-11-04', 1, 'MII', 'f.j.melero'],
   // ── Semana 9-nov ──
   ['2026-11-10', 0, 'DS', 'j.a.holgado'],
   ['2026-11-10', 1, 'IS', 'a.zafra'],
   ['2026-11-11', 0, 'IS', 'a.zafra'],
   ['2026-11-11', 1, 'MII', 'f.j.melero'],
-  ['2026-11-12', 0, 'IS', 'a.ruiz'],
-  ['2026-11-13', 0, 'IS', 'a.ruiz'],
-  ['2026-11-13', 1, 'IS', 'a.ruiz'],
+  ['2026-11-12', 1, 'DS', 'j.a.holgado'],
   // ── Semana 16-nov ──
-  ['2026-11-16', 0, 'DS', 'm.oltra'],
+  ['2026-11-16', 0, 'DS', 'm.oltra', 'Taller'],
   ['2026-11-17', 0, 'DS', 'n.afonso'],
   ['2026-11-18', 0, 'DS', 'n.afonso'],
   ['2026-11-19', 0, 'DS', 'n.afonso'],
   ['2026-11-20', 0, 'DS', 'n.afonso'],
+  // ── Semana 23-nov ──
+  ['2026-11-26', 0, 'IS', 'a.ruiz'],
+  ['2026-11-26', 1, 'IS', 'a.ruiz'],
+  ['2026-11-27', 0, 'IS', 'a.ruiz'],
   // ── Semana 30-nov ──
   ['2026-11-30', 0, 'IIOT', 'j.a.holgado'],
   ['2026-11-30', 1, 'EVRVAM', 'a.leon'],
@@ -186,19 +187,28 @@ type E = [date: string, slot: 0 | 1 | 'all', title: string, code?: string]
 
 const events: E[] = [
   ['2026-10-05', 0, 'Inauguración'],
-  ['2026-10-26', 0, 'Conferencia'],
-  ['2026-11-05', 0, 'Presentación de grupos'],
-  ...(['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27'].map(
-    (d) => [d, 'all', 'Presentación de trabajos de MII · Taller · Conferencia', 'MII'] as E,
-  )),
+  ['2026-10-23', 0, 'Conferencia · jm.alonso'],
+  ['2026-11-12', 0, 'Presentación de grupos'],
+  ['2026-11-13', 0, 'Conferencia · a.vizcaino'],
+  ['2026-11-23', 'all', 'Taller · I. Vidal'],
+  ['2026-11-24', 'all', 'Jornada · L. Hilgendorf, N. Wagner, S. Ultes'],
+  ['2026-11-25', 'all', 'Jornada · L. Hilgendorf, N. Wagner, S. Ultes'],
+  ['2026-12-11', 0, 'Conferencia'],
   ...(['2027-02-08', '2027-02-09', '2027-02-10', '2027-02-11', '2027-02-12'].map(
     (d) => [d, 'all', 'Metodología de la Investigación e Innovación', 'MII'] as E,
   )),
 ]
 
+/**
+ * Revisión del horario. Al cambiar el horario oficial se sube este número y se indica
+ * hasta qué fecha afecta: la app reemplaza esas sesiones una sola vez (respetando las editadas a mano).
+ */
+export const SCHEDULE_REV = 2
+export const SCHEDULE_REV_RANGE = { from: '2026-10-01', to: '2027-02-14' }
+
 export function buildSeedSessions(): Session[] {
   const out: Session[] = []
-  for (const [date, slot, code, teacher] of classes) {
+  for (const [date, slot, code, teacher, note] of classes) {
     out.push({
       id: `c-${date}-${slot}-${code.toLowerCase()}`,
       date,
@@ -206,6 +216,7 @@ export function buildSeedSessions(): Session[] {
       kind: 'class',
       subjectId: code.toLowerCase(),
       teacher,
+      ...(note ? { note } : {}),
     })
   }
   for (const date of holidays) {

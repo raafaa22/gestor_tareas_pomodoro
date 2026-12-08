@@ -20,12 +20,11 @@ const NAV = [
 
 let askedOnClick = false
 
-function CalendarPending({ compact }: { compact?: boolean }) {
+/** Envía solo a Google Calendar lo pendiente (montado una única vez). */
+function CalendarAutoSync() {
   const pending = useData((d) => d.tasks.filter((t) => needsCalendar(t)).length)
-  const [busy, setBusy] = useState(false)
-  // Si ya hay permiso de Google, lo pendiente se envía solo
   useEffect(() => {
-    if (pending === 0) return
+    if (!gcalConfigured || pending === 0) return
     if (hasValidToken()) {
       void syncPending()
       return
@@ -40,6 +39,12 @@ function CalendarPending({ compact }: { compact?: boolean }) {
     document.addEventListener('pointerup', onFirstClick, { once: true, capture: true })
     return () => document.removeEventListener('pointerup', onFirstClick, { capture: true })
   }, [pending])
+  return null
+}
+
+function CalendarPending({ compact }: { compact?: boolean }) {
+  const pending = useData((d) => d.tasks.filter((t) => needsCalendar(t)).length)
+  const [busy, setBusy] = useState(false)
   if (!gcalConfigured || pending === 0) return null
   return (
     <button
@@ -186,6 +191,7 @@ export function Layout({ children }: { children: ReactNode }) {
         </div>
       </nav>
 
+      <CalendarAutoSync />
       <PomodoroDock />
       <Toaster />
     </div>

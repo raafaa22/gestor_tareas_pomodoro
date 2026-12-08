@@ -1,10 +1,11 @@
-import { Maximize2, Pause, Play, SkipForward, Square, Timer } from 'lucide-react'
+import { CheckCircle2, Maximize2, Pause, Play, RotateCcw, SkipForward, Square, Timer } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button, cx, IconButton, Modal, Select, SubjectPill } from '@/components/ui'
+import { toggleDone } from '@/lib/actions'
 import { useData } from '@/lib/store'
 import { fmtDuration, todayISO } from '@/lib/dates'
 import { sortByUrgency } from '@/lib/priority'
-import { durationOf, formatMs, PHASE_LABEL, remainingNow, usePomodoro } from './store'
+import { cycleCount, durationOf, formatMs, PHASE_LABEL, remainingNow, usePomodoro } from './store'
 
 function useNow(active: boolean, ms = 1000) {
   const [now, setNow] = useState(Date.now())
@@ -39,7 +40,7 @@ export function PomodoroRunner() {
 
   useEffect(() => {
     const base = 'Máster · Tareas'
-    document.title = s.status === 'running' ? `${formatMs(remainingNow(s, now))} · ${PHASE_LABEL[s.phase]}` : base
+    document.title = s.status === 'running' ? `${formatMs(remainingNow(s, Math.max(now, Date.now())))} · ${PHASE_LABEL[s.phase]}` : base
   }, [now, s])
 
   return null
@@ -165,6 +166,9 @@ export function FocusView({ open, onClose }: { open: boolean; onClose: () => voi
   const pending = sortByUrgency(tasks.filter((t) => !t.done))
   const today = todayISO()
   const todayMin = useData((d) => d.focus.reduce((a, f) => (f.date === today ? a + f.minutes : a), 0))
+  const longEvery = useData((d) => d.settings.longEvery)
+  const longBreakMin = useData((d) => d.settings.longBreakMin)
+  const inCycle = cycleCount(s) % longEvery
 
   return (
     <Modal open={open} onClose={onClose} title="Pomodoro">
@@ -198,11 +202,44 @@ export function FocusView({ open, onClose }: { open: boolean; onClose: () => voi
             })}
           </Select>
           {task && (
-            <p className="mt-2 flex items-center justify-center gap-2 text-xs text-muted">
-              {subject && <SubjectPill code={subject.code} color={subject.color} />}
-              {task.focusMinutes > 0 ? `${fmtDuration(task.focusMinutes)} dedicados` : 'Aún sin tiempo registrado'}
-            </p>
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
+              <p className="flex items-center gap-2 text-xs text-muted">
+                {subject && <SubjectPill code={subject.code} color={subject.color} />}
+                {task.focusMinutes > 0 ? `${fmtDuration(task.focusMinutes)} dedicados` : 'Aún sin tiempo registrado'}
+              </p>
+              <Button
+                size="sm"
+                variant="soft"
+                onClick={() => {
+                  // Primero se completa (guarda la tarea entera) y después se abonan los minutos (solo ese campo)
+                  toggleDone(task)
+                  s.finishTask()
+                  onClose()
+                }}
+              >
+                <CheckCircle2 className="size-4" /> Completar tarea
+              </Button>
+            </div>
           )}
+        </div>
+
+        <div className="flex w-full items-center justify-between gap-3 rounded-xl bg-surface-2 px-3 py-2.5">
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5" aria-label={`${inCycle} de ${longEvery} pomodoros`}>
+              {Array.from({ length: longEvery }, (_, i) => (
+                <span
+                  key={i}
+                  className={cx('size-2.5 rounded-full', i < inCycle ? 'bg-brand-600' : 'bg-line')}
+                />
+              ))}
+            </div>
+            <p className="mt-1 text-xs text-muted">
+              {inCycle} de {longEvery} hasta el descanso de {longBreakMin} min
+            </p>
+          </div>
+          <Button size="sm" variant="ghost" disabled={cycleCount(s) === 0} onClick={s.resetCycle} title="Se reinicia solo cada día">
+            <RotateCcw className="size-4" /> Reiniciar
+          </Button>
         </div>
 
         <div className="flex items-center gap-3">

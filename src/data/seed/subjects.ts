@@ -64,9 +64,54 @@ const list: SeedSubject[] = [
     evalNotes: 'Modalidad virtual. Las actividades se entregan a través de PRADO.',
   },
   { id: 'evrvam', code: 'EVRVAM', name: 'Entornos virtuales: realidad virtual, aumentada y mixta', color: '#ec4899', semester: 1 },
-  { id: 'dsss', code: 'DSSS', name: 'Diseño de Sistemas Software Seguros', color: '#10b981', semester: 1 },
-  { id: 'iiot', code: 'IIOT', name: 'Ingeniería del Internet de las Cosas', color: '#0ea5e9', semester: 1 },
-  { id: 'gpgpu', code: 'GPGPU', name: 'Computación de propósito general en GPU', color: '#8b5cf6', semester: 1 },
+  {
+    id: 'dsss',
+    code: 'DSSS',
+    name: 'Diseño de Sistemas Software Seguros',
+    color: '#10b981',
+    semester: 1,
+    // Sin porcentajes publicados todavía: solo la estructura, en notas.
+    evalNotes: [
+      'Cada profesor evalúa su bloque por separado (pesos pendientes de confirmar):',
+      '• M. J. Hornos (teoría inicial): pequeñas pruebas teóricas + resúmenes de sustitución de asistencia.',
+      '• C. Rodríguez (práctica): entregables y trabajos prácticos.',
+      '• F. Benítez (bloque final, enero).',
+      '',
+      'Modalidad virtual:',
+      '• Asistencia: ver la grabación en PRADO y subir un resumen de la sesión (máx. 3 páginas). La tarea se abre el día de la clase a las 21:00 y cierra el martes siguiente a las 23:59.',
+      '• Participación: foro de PRADO (preguntas interesantes y respuestas a compañeros).',
+    ].join('\n'),
+  },
+  {
+    id: 'iiot',
+    code: 'IIOT',
+    name: 'Ingeniería del Internet de las Cosas',
+    color: '#0ea5e9',
+    semester: 1,
+    criteria: [
+      c('iiot-asis', 'Asistencia y participación activa', 20, { detail: 'Participación en foro, tutoría o clase (síncrono)' }),
+      c('iiot-curso', 'Actividades durante el curso', 60, { detail: 'Proyectos IoT' }),
+      c('iiot-final', 'Actividades al finalizar el curso', 20, { detail: 'Examen' }),
+    ],
+    evalNotes:
+      'Modalidad virtual. Para pasar a evaluación presencial (o viceversa), indicarlo por email a jholgado@ugr.es y pablo.pico@ugr.es. Material y entregas en PRADO.',
+  },
+  {
+    id: 'gpgpu',
+    code: 'GPGPU',
+    name: 'Computación de propósito general en GPU',
+    color: '#8b5cf6',
+    semester: 1,
+    criteria: [
+      c('gpgpu-ejer', 'Ejercicios cortos en PRADO', 40, { detail: 'Tests, preguntas cortas y ejercicios prácticos' }),
+      c('gpgpu-part', 'Participación', 15, { detail: 'Presencial, online o foro (modalidad online)' }),
+      c('gpgpu-prac', 'Prácticas de programación GPU', 45, {
+        detail: 'P1: algoritmos paralelos en CUDA C (J. M. Mantas) · P2: simulación científica con PyCUDA (M. L. Sætra)',
+      }),
+    ],
+    evalNotes:
+      'Las entregas de J. M. Mantas (documentación, software, ejercicios) requieren una defensa breve y obligatoria por Google Meet (5–10 min) en fecha fijada de antemano. Entregas por PRADO. Clases: Mantas 1, 9 y 15 dic; Sætra 21 y 22 ene. Cluster GPU: hgpu.ugr.es.',
+  },
 
   // ── 2º cuatrimestre · Especialidad IoT ─────────────────────────────
   { id: 'iei', code: 'IEI', name: 'Ingeniería de Entornos Inteligentes', color: '#14b8a6', semester: 2 },
@@ -91,5 +136,8 @@ const list: SeedSubject[] = [
   // ── Otros ──────────────────────────────────────────────────────────
   { id: 'tfm', code: 'TFM', name: 'Trabajo Fin de Máster', color: '#475569', semester: 0 },
 ]
+
+/** Sube al añadir criterios nuevos: se aplican una vez a las asignaturas que aún no los tengan. */
+export const SUBJECTS_REV = 2
 
 export const seedSubjects: Subject[] = list.map((s, i) => ({ ...s, criteria: s.criteria ?? [], order: i }))

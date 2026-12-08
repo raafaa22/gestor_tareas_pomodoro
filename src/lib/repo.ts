@@ -13,6 +13,8 @@ import { getDb } from './firebase'
 import type { Settings } from './types'
 
 export type CollName = 'subjects' | 'tasks' | 'sessions' | 'focus'
+/** Revisiones de los datos iniciales (horario, asignaturas) que se aplican una sola vez. */
+export type RevKey = 'scheduleRev' | 'subjectsRev'
 type WithId = { id: string }
 type Unsub = () => void
 
@@ -27,7 +29,11 @@ export interface Repo {
   saveSettings(patch: Partial<Settings>): Promise<void>
   /** null = no se puede saber (sin conexión). */
   isSeeded(): Promise<boolean | null>
-  markSeeded(): Promise<void>
+  markSeeded(revs: Record<RevKey, number>): Promise<void>
+  removeMany(coll: CollName, ids: string[]): Promise<void>
+  /** Revisión de datos aplicada (1 si no consta). null = no se puede saber (sin conexión). */
+  getRev(key: RevKey): Promise<number | null>
+  setRev(key: RevKey, rev: number): Promise<void>
 }
 
 // ─── Firestore ──────────────────────────────────────────────────────────────
@@ -81,8 +87,26 @@ function cloudRepo(): Repo {
         return null
       }
     },
-    markSeeded() {
-      return setDoc(seedRef(), { at: Date.now() })
+    markSeeded(revs) {
+      return setDoc(seedRef(), { at: Date.now(), ...revs })
+    },
+    async removeMany(coll, ids) {
+      for (let i = 0; i < ids.length; i += 400) {
+        const batch = writeBatch(db)
+        for (const id of ids.slice(i, i + 400)) batch.delete(ref(coll, id))
+        await batch.commit()
+      }
+    },
+    async getRev(key) {
+      try {
+        const snap = await getDocFromServer(seedRef())
+        return snap.exists() ? ((snap.data()[key] as number | undefined) ?? 1) : null
+      } catch {
+        return null
+      }
+    },
+    setRev(key, rev) {
+      return setDoc(seedRef(), { [key]: rev }, { merge: true })
     },
   }
 }
@@ -152,8 +176,20 @@ function localRepo(): Repo {
     async isSeeded() {
       return read('seeded', false)
     },
-    async markSeeded() {
+    async markSeeded(revs) {
       write('seeded', true)
+      for (const [k, v] of Object.entries(revs)) write(k, v)
+    },
+    async removeMany(coll, ids) {
+      const m = map(coll)
+      for (const id of ids) delete m[id]
+      write(coll, m)
+    },
+    async getRev(key) {
+      return read('seeded', false) ? read(key, 1) : null
+    },
+    async setRev(key, rev) {
+      write(key, rev)
     },
   }
 }

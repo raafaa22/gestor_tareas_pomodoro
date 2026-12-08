@@ -2,8 +2,6 @@ import { AlertTriangle, CalendarDays, CheckCircle2, ChevronRight, Flame, ListTod
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Button, Card, cx, EmptyState, PageHeader, SubjectPill, tint } from '@/components/ui'
-import { FocusView } from '@/features/pomodoro/Pomodoro'
-import { usePomodoro } from '@/features/pomodoro/store'
 import { TaskEditor, TaskList, QuickAdd } from '@/features/tasks/Tasks'
 import { TimeSummaryCard, useWeekMinutes } from '@/features/time/TimeSummary'
 import { newTask } from '@/lib/actions'
@@ -136,7 +134,6 @@ export default function TodayPage() {
         </Card>
 
         <div className="flex flex-col gap-5">
-          <PomodoroCard topTask={pending[0]} />
           <ClassesCard />
           <TimeSummaryCard />
         </div>
@@ -159,41 +156,6 @@ function Chip({ active, color, onClick, children }: { active: boolean; color?: s
     >
       {children}
     </button>
-  )
-}
-
-function PomodoroCard({ topTask }: { topTask?: Task }) {
-  const [open, setOpen] = useState(false)
-  const { status, start } = usePomodoro()
-  const subject = useData((d) => d.subjects.find((s) => s.id === topTask?.subjectId))
-  return (
-    <Card className="overflow-hidden">
-      <div className="bg-gradient-to-br from-brand-600 to-brand-800 p-4 text-white">
-        <div className="flex items-center gap-2 text-sm font-medium text-white/80">
-          <Timer className="size-4" /> Pomodoro
-        </div>
-        {status !== 'idle' ? (
-          <p className="mt-2 text-sm">Tienes un pomodoro en marcha.</p>
-        ) : topTask ? (
-          <p className="mt-2 text-sm">
-            Siguiente tarea: <span className="font-semibold">{subject ? `[${subject.code}] ` : ''}{topTask.title}</span>
-          </p>
-        ) : (
-          <p className="mt-2 text-sm">Concéntrate 25 minutos sin distracciones.</p>
-        )}
-        <div className="mt-4 flex gap-2">
-          {status === 'idle' && (
-            <Button variant="inverse" onClick={() => start(topTask?.id ?? null)}>
-              Empezar
-            </Button>
-          )}
-          <Button variant="inverseGhost" onClick={() => setOpen(true)}>
-            Abrir temporizador
-          </Button>
-        </div>
-      </div>
-      <FocusView open={open} onClose={() => setOpen(false)} />
-    </Card>
   )
 }
 

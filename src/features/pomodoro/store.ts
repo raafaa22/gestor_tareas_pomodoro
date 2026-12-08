@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { creditFocus } from '@/lib/actions'
+import { todayISO } from '@/lib/dates'
 import { useData } from '@/lib/store'
 import { ensureNotificationPermission, notify } from './notify'
 
@@ -19,14 +20,25 @@ interface PomoState {
   runStartedAt: number | null
   /** Minutos de foco acumulados en tramos anteriores de esta fase. */
   focusAccMs: number
+  /** Pomodoros completados en el ciclo actual (hasta el descanso largo). Se reinicia cada día. */
   completedFocus: number
+  /** Día (YYYY-MM-DD) al que corresponde completedFocus. */
+  cycleDay: string
   start: (taskId?: string | null) => void
   pause: () => void
   resume: () => void
   stop: () => void
   skip: () => void
   complete: () => void
+  /** Pone a cero el contador de pomodoros del ciclo. */
+  resetCycle: () => void
+  /** Para el pomodoro abonando el tiempo hecho y suelta la tarea (al completarla). */
+  finishTask: () => void
 }
+
+/** Pomodoros del ciclo contando solo los de hoy (el contador se reinicia solo cada día). */
+export const cycleCount = (s: Pick<PomoState, 'completedFocus' | 'cycleDay'>) =>
+  s.cycleDay === todayISO() ? s.completedFocus : 0
 
 const settings = () => useData.getState().settings
 export const durationOf = (p: Phase) =>
@@ -64,6 +76,7 @@ export const usePomodoro = create<PomoState>()(
         runStartedAt: null,
         focusAccMs: 0,
         completedFocus: 0,
+        cycleDay: todayISO(),
 
         start: (taskId) => {
           void ensureNotificationPermission()
@@ -115,18 +128,31 @@ export const usePomodoro = create<PomoState>()(
           const s = get()
           if (s.phase === 'focus') {
             creditPartial()
-            const next: Phase = (s.completedFocus + 1) % settings().longEvery === 0 ? 'long' : 'short'
+            const next: Phase = (cycleCount(s) + 1) % settings().longEvery === 0 ? 'long' : 'short'
             set({ phase: next, status: 'idle', endsAt: null, remainingMs: durationOf(next), runStartedAt: null, focusAccMs: 0 })
           } else {
             set({ phase: 'focus', status: 'idle', endsAt: null, remainingMs: durationOf('focus'), runStartedAt: null, focusAccMs: 0 })
           }
+        },
+        resetCycle: () => set({ completedFocus: 0, cycleDay: todayISO() }),
+        finishTask: () => {
+          creditPartial()
+          set({
+            taskId: null,
+            phase: 'focus',
+            status: 'idle',
+            endsAt: null,
+            remainingMs: durationOf('focus'),
+            runStartedAt: null,
+            focusAccMs: 0,
+          })
         },
         complete: () => {
           const s = get()
           if (s.status !== 'running' || !s.endsAt) return
           const key = String(s.endsAt)
           if (s.phase === 'focus') {
-            const done = s.completedFocus + 1
+            const done = cycleCount(s) + 1
             const next: Phase = done % settings().longEvery === 0 ? 'long' : 'short'
             const auto = settings().autoStartBreaks
             const now = Date.now()
@@ -136,6 +162,7 @@ export const usePomodoro = create<PomoState>()(
             }
             set({
               completedFocus: done,
+              cycleDay: todayISO(),
               phase: next,
               status: auto ? 'running' : 'idle',
               endsAt: auto ? now + durationOf(next) : null,
@@ -152,7 +179,7 @@ export const usePomodoro = create<PomoState>()(
     },
     {
       name: 'mt:pomodoro',
-      partialize: ({ taskId, phase, status, endsAt, remainingMs, runStartedAt, focusAccMs, completedFocus }) => ({
+      partialize: ({ taskId, phase, status, endsAt, remainingMs, runStartedAt, focusAccMs, completedFocus, cycleDay }) => ({
         taskId,
         phase,
         status,
@@ -161,6 +188,7 @@ export const usePomodoro = create<PomoState>()(
         runStartedAt,
         focusAccMs,
         completedFocus,
+        cycleDay,
       }),
     },
   ),

@@ -4,7 +4,7 @@ Transcripción de las diapositivas de presentación de cada asignatura. Estos da
 cargan en la app como valores iniciales (`src/data/seed/subjects.ts`); a partir de ahí
 se editan desde la propia app (Asignaturas → Evaluación).
 
-> Pendientes: IS, EVRVAM, DSSS, IIOT, GPGPU y todas las del 2º cuatrimestre.
+> Pendientes: IS, EVRVAM, los porcentajes de DSSS y todas las del 2º cuatrimestre.
 
 ---
 
@@ -61,3 +61,52 @@ Fuente: presentación de la asignatura (Germán Arroyo), diapositiva 5/7.
 ### I — Innovación (50 puntos de 100)
 
 Pendiente de conocer el desglose.
+
+---
+
+## GPGPU — Computación de propósito general en GPU
+
+Fuente: Presentación_GPGPU.pdf, diapositiva 7 ("Evaluation System"). Máximo 10 puntos.
+
+| Criterio | Peso | Detalle |
+|---|---|---|
+| Ejercicios cortos en PRADO | 40 % | Tests, preguntas cortas, ejercicios prácticos |
+| Participación | 15 % | Presencial, online o foro (modalidad online) |
+| Prácticas de programación GPU | 45 % | P1: CUDA C (J. M. Mantas) · P2: PyCUDA (M. L. Sætra) |
+
+Las entregas de J. M. Mantas requieren una defensa breve obligatoria por Google Meet
+(5–10 min) en una fecha fijada de antemano. Clases: Mantas 1, 9 y 15 de diciembre;
+Sætra 21 y 22 de enero.
+
+---
+
+## IIOT — Ingeniería del Internet de las Cosas
+
+Fuente: IIoT-Tema0-2627v1.pdf, diapositiva 12 (criterios virtuales).
+
+| Criterio | Peso | Detalle |
+|---|---|---|
+| Asistencia y participación activa | 20 % | Foro, tutoría o clase (síncrono) |
+| Actividades durante el desarrollo del curso | 60 % | Proyectos IoT |
+| Actividades al finalizar el curso | 20 % | Examen |
+
+Para pasar a evaluación presencial (o viceversa): email a jholgado@ugr.es y pablo.pico@ugr.es.
+
+---
+
+## DSSS — Diseño de Sistemas Software Seguros
+
+Fuente: captura con el resumen de la presentación. **Sin porcentajes todavía.**
+
+Cada profesor evalúa su bloque por separado:
+
+- **M. J. Hornos (teoría inicial):** pequeñas pruebas teóricas + resúmenes de sustitución de asistencia.
+- **C. Rodríguez (práctica):** entregables y trabajos prácticos.
+- **F. Benítez (bloque final, enero).**
+
+Modalidad virtual:
+
+- Asistencia: ver la grabación en PRADO y subir un resumen de la sesión (máx. 3 páginas).
+  La tarea se abre el día de la clase a las 21:00 y cierra el martes siguiente a las 23:59.
+- Participación: foro de PRADO (preguntas interesantes y respuestas a compañeros).
+

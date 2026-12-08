@@ -1,19 +1,36 @@
-import { addDays, startOfMonth } from 'date-fns'
-import { Timer } from 'lucide-react'
+import { addDays, addMonths, addWeeks, startOfMonth } from 'date-fns'
+import { ChevronLeft, ChevronRight, Timer } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Card, cx, Segmented } from '@/components/ui'
-import { fmt, fmtDuration, fmtHours, mondayOf, toISO, todayISO } from '@/lib/dates'
+import { Card, cx, IconButton, Segmented } from '@/components/ui'
+import { capitalize, fmt, fmtDuration, fmtHours, mondayOf, toISO, todayISO } from '@/lib/dates'
 import { useData } from '@/lib/store'
 import type { FocusEntry } from '@/lib/types'
 
 type Range = 'hoy' | 'semana' | 'mes' | 'total'
 
-function fromDate(r: Range): string {
+/** Intervalo [from, to) del periodo; offset = semanas o meses hacia atrás (negativo) o adelante. */
+function periodOf(r: Range, offset: number): { from: string; to: string; start: Date } {
   const now = new Date()
-  if (r === 'hoy') return todayISO()
-  if (r === 'semana') return toISO(mondayOf(now))
-  if (r === 'mes') return toISO(startOfMonth(now))
-  return '0000-00-00'
+  if (r === 'hoy') return { from: todayISO(), to: toISO(addDays(now, 1)), start: now }
+  if (r === 'semana') {
+    const start = addWeeks(mondayOf(now), offset)
+    return { from: toISO(start), to: toISO(addDays(start, 7)), start }
+  }
+  if (r === 'mes') {
+    const start = addMonths(startOfMonth(now), offset)
+    return { from: toISO(start), to: toISO(addMonths(start, 1)), start }
+  }
+  return { from: '0000-00-00', to: '9999-99-99', start: now }
+}
+
+function periodLabel(r: Range, offset: number, start: Date): string {
+  if (r === 'semana') {
+    if (offset === 0) return 'Esta semana'
+    if (offset === -1) return 'Semana pasada'
+    return `Semana del ${fmt(start, "d 'de' MMM")} al ${fmt(addDays(start, 6), "d 'de' MMM")}`
+  }
+  if (r === 'mes') return offset === 0 ? 'Este mes' : capitalize(fmt(start, 'MMMM yyyy'))
+  return ''
 }
 
 export const sumMinutes = (entries: FocusEntry[]) => entries.reduce((a, f) => a + f.minutes, 0)
@@ -32,11 +49,11 @@ export function TimeSummaryCard() {
   const focus = useData((d) => d.focus)
   const subjects = useData((d) => d.subjects)
   const [range, setRange] = useState<Range>('semana')
+  const [offset, setOffset] = useState(0)
+  const period = periodOf(range, offset)
+  const navigable = range === 'semana' || range === 'mes'
 
-  const entries = useMemo(() => {
-    const from = fromDate(range)
-    return focus.filter((f) => f.date >= from)
-  }, [focus, range])
+  const entries = useMemo(() => focus.filter((f) => f.date >= period.from && f.date < period.to), [focus, period.from, period.to])
   const total = sumMinutes(entries)
 
   const bySubject = useMemo(() => {
@@ -50,15 +67,15 @@ export function TimeSummaryCard() {
       .sort((a, b) => b.min - a.min)
   }, [entries, subjects])
 
-  // Barras lunes–domingo de la semana actual
+  // Barras lunes–domingo de la semana elegida
   const week = useMemo(() => {
-    const monday = mondayOf(new Date())
+    const monday = period.start
     return Array.from({ length: 7 }, (_, i) => {
       const d = addDays(monday, i)
       const iso = toISO(d)
       return { iso, label: fmt(d, 'EEEEE'), min: sumMinutes(focus.filter((f) => f.date === iso)) }
     })
-  }, [focus])
+  }, [focus, period.from]) // period.start cambia con period.from
   const weekMax = Math.max(60, ...week.map((d) => d.min))
   const today = todayISO()
 
@@ -73,7 +90,10 @@ export function TimeSummaryCard() {
         <Segmented
           className="self-start"
           value={range}
-          onChange={setRange}
+          onChange={(r) => {
+            setRange(r)
+            setOffset(0)
+          }}
           options={[
             { value: 'hoy', label: 'Hoy' },
             { value: 'semana', label: 'Semana' },
@@ -81,6 +101,17 @@ export function TimeSummaryCard() {
             { value: 'total', label: 'Total' },
           ]}
         />
+        {navigable && (
+          <div className="flex items-center gap-1">
+            <IconButton label="Anterior" onClick={() => setOffset((o) => o - 1)}>
+              <ChevronLeft className="size-5" />
+            </IconButton>
+            <span className="min-w-0 flex-1 text-center text-sm font-medium">{periodLabel(range, offset, period.start)}</span>
+            <IconButton label="Siguiente" disabled={offset >= 0} onClick={() => setOffset((o) => Math.min(0, o + 1))}>
+              <ChevronRight className="size-5" />
+            </IconButton>
+          </div>
+        )}
         <div>
           <p className="text-3xl font-bold tabular-nums tracking-tight">{fmtDuration(total)}</p>
           {total >= 60 && <p className="text-xs text-muted">{fmtHours(total)} en total</p>}
